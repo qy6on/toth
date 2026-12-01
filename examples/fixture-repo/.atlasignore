@@ -1,0 +1,3 @@
+# Extra ignore patterns for Toth (gitignore-style)
+*.min.js
+coverage/

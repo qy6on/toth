@@ -1,0 +1,16 @@
+meta:
+  schema: 1
+  generatedAt: "2026-12-01T12:46:46.692Z"
+  head: 093220e
+  tree: f6ac514
+  ignore[23]: node_modules,.git,dist,build,coverage,.next,.turbo,.cache,out,.agent,*.min.js,*.map,pnpm-lock.yaml,package-lock.json,yarn.lock,bun.lock,bun.lockb,*.sqlite,*.sqlite-*,*.log,.DS_Store,*.min.js,coverage/
+packages: []
+files[7]{path,kind,role,lang,lines,exports,imports,summary,blob,mtime}:
+  .atlasignore,other,atlasignore,other,4,"","",atlasignore,7cfe241eb76e32c8cc563600709318fa04185b75,1796128989
+  package.json,config,package,json,6,"","",Config package,730eeb7a8e34ed328c445b585d123c0e01c94b7f,1796128391
+  README.md,doc,readme,md,4,"","",Docs readme,684dc0982a5d27bd6ae8ae6142853eda882ab40d,1796128439
+  src/components/Button.tsx,component,components-button,ts,8,Button,"",UI components-button; exports Button,9e3259b99cb5f68609bc29d3808b2a5a25bab2da,1796128435
+  src/lib/math.test.ts,test,math-test,ts,7,run,./math.ts,Tests for math-test,0a32a1b3f8f1d46acddc35d1067574dcb7a8e910,1796128439
+  src/lib/math.ts,other,math,ts,12,"add,clamp,mul","","math; exports add, clamp, mul",5f932f54891eccb5304c8623bc999ec907341021,1796129079
+  src/routes/_authed.tsx,route,authed,ts,14,Route,@tanstack,Route authed; exports Route,b6712c9262d7615efc60d54d1dcf3cad35cf3aeb,1796128434
+changes: []
