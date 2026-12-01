@@ -235,36 +235,68 @@ function matchesAtlasSelf(p: string): boolean {
   );
 }
 
-export function isStale(root: string): { stale: boolean; reason?: string } {
+export type StaleInfo = {
+  stale: boolean;
+  reason?: string;
+  /** All dirty worktree paths (excluding atlas self). */
+  dirtyTotal?: number;
+  /** Dirty paths that are indexable and whose blob/membership disagrees with the atlas. */
+  dirtyIndexed?: number;
+};
+
+/**
+ * Soft-stale: a dirty worktree alone does not stale the atlas after `toth update`.
+ * Stale when HEAD moved, or an indexable dirty path is missing / blob-mismatched / deleted-but-still-listed.
+ */
+export function isStale(root: string): StaleInfo {
   const doc = readAtlas(root);
   if (!doc) return { stale: true, reason: "missing atlas" };
   const head = getHead(root);
   if (!head.startsWith(doc.meta.head) && !doc.meta.head.startsWith(head.slice(0, doc.meta.head.length))) {
-    // Compare shortened forms
     if (short(head) !== short(doc.meta.head) && head !== doc.meta.head) {
       return { stale: true, reason: `head moved (${doc.meta.head} → ${short(head)})` };
     }
   }
-  const dirty = dirtyNameStatus(root).filter((d) => !matchesAtlasSelf(d.path));
-  if (dirty.length) return { stale: true, reason: `${dirty.length} dirty path(s)` };
-  return { stale: false };
-}
 
-export function queryAtlas(
-  doc: AtlasDocument,
-  q: string,
-): { files: FileRow[]; packages: AtlasDocument["packages"] } {
-  const needle = q.toLowerCase();
-  const files = doc.files.filter((f) => {
-    const hay = [f.path, f.kind, f.role, f.lang, f.exports, f.imports, f.summary]
-      .join(" ")
-      .toLowerCase();
-    return hay.includes(needle);
-  });
-  const packages = doc.packages.filter((p) =>
-    [p.path, p.kind, p.lang].join(" ").toLowerCase().includes(needle),
-  );
-  return { files, packages };
+  const ignore = loadIgnorePatterns(root);
+  const dirty = dirtyNameStatus(root).filter((d) => !matchesAtlasSelf(d.path));
+  const fileMap = new Map(doc.files.map((f) => [f.path.replace(/\\/g, "/"), f]));
+  let dirtyIndexed = 0;
+
+  for (const d of dirty) {
+    const norm = d.path.replace(/\\/g, "/");
+    if (d.op === "D") {
+      if (fileMap.has(norm)) dirtyIndexed++;
+      continue;
+    }
+    if (d.op === "R" && d.from) {
+      const from = d.from.replace(/\\/g, "/");
+      if (fileMap.has(from)) dirtyIndexed++;
+    }
+    if (!shouldIndexFile(norm, ignore)) continue;
+    const row = fileMap.get(norm);
+    if (!row) {
+      dirtyIndexed++;
+      continue;
+    }
+    const blob = blobHash(root, norm);
+    if (blob !== "0" && blob !== row.blob) dirtyIndexed++;
+  }
+
+  if (dirtyIndexed > 0) {
+    return {
+      stale: true,
+      reason: `${dirtyIndexed} indexed path(s) out of date (${dirty.length} dirty total)`,
+      dirtyTotal: dirty.length,
+      dirtyIndexed,
+    };
+  }
+  return {
+    stale: false,
+    dirtyTotal: dirty.length,
+    dirtyIndexed: 0,
+    reason: dirty.length ? `${dirty.length} dirty path(s), atlas blobs current` : undefined,
+  };
 }
 
 export function doctor(root: string): {
@@ -274,6 +306,8 @@ export function doctor(root: string): {
   reason?: string;
   files: number;
   head?: string;
+  dirtyTotal?: number;
+  dirtyIndexed?: number;
 } {
   const git = isGitRepo(root);
   const doc = readAtlas(root);
@@ -285,5 +319,7 @@ export function doctor(root: string): {
     reason: staleInfo.reason,
     files: doc?.files.length ?? 0,
     head: doc ? short(doc.meta.head) : undefined,
+    dirtyTotal: staleInfo.dirtyTotal,
+    dirtyIndexed: staleInfo.dirtyIndexed,
   };
 }

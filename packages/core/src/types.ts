@@ -1,7 +1,11 @@
 export const ATLAS_SCHEMA = 1 as const;
 export const ATLAS_RELATIVE_PATH = ".agent/repo.toon";
-export const CHANGES_RING = 200;
+/** Worktree-heavy monorepos can touch hundreds of paths per update. */
+export const CHANGES_RING = 500;
 export const SUMMARY_MAX = 120;
+/** Max import specs stored per file (was 12 — too lossy for atlas query). */
+export const IMPORTS_MAX = 24;
+export const EXPORTS_MAX = 16;
 
 export type FileKind =
   | "route"
@@ -12,6 +16,8 @@ export type FileKind =
   | "doc"
   | "schema"
   | "style"
+  | "db"
+  | "migration"
   | "other";
 
 export type PackageKind = "web" | "api" | "lib" | "app" | "other";

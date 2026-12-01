@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { FileKind, FileRow, PackageKind, PackageRow } from "./types.js";
-import { SUMMARY_MAX } from "./types.js";
+import { EXPORTS_MAX, IMPORTS_MAX, SUMMARY_MAX } from "./types.js";
 import { blobHash, fileMtime, readFileText } from "./git.js";
 
 const LANG_BY_EXT: Record<string, string> = {
@@ -44,6 +44,26 @@ export function kindOf(filePath: string): FileKind {
   const base = path.basename(p);
   if (/\.(test|spec)\./.test(base) || /\/__tests__\//.test(p) || /\/tests?\//.test(p)) {
     return "test";
+  }
+  if (
+    /\/drizzle\/\d/.test(p) ||
+    /\/migrations?\/\d/.test(p) ||
+    /(^|\/)baseline\.sql$/.test(p) ||
+    /(^|\/)migrate\.ts$/.test(p) ||
+    /generate-baseline\.ts$/.test(p)
+  ) {
+    return "migration";
+  }
+  // DB runtime layer only — keep `db/schema/*` as schema and `*.sql` as migration/schema.
+  if (
+    !/\/schema\//.test(p) &&
+    !/\.sql$/.test(p) &&
+    (/(^|\/)db\/sqlite\//.test(p) ||
+      /(^|\/)db\/(client|orm)\.ts$/.test(p) ||
+      /(^|\/)sqlite\/(client|orm|migrate|smoke)\.ts$/.test(p) ||
+      /(^|\/)orm\.ts$/.test(p))
+  ) {
+    return "db";
   }
   if (/\.(css|scss|sass|less)$/.test(p)) return "style";
   if (/\.(md|mdx|txt|rst)$/.test(p)) return "doc";
@@ -92,16 +112,22 @@ export function kindOf(filePath: string): FileKind {
 
 export function roleOf(filePath: string): string {
   const p = filePath.replace(/\\/g, "/");
+  const parts = p.split("/").filter(Boolean);
+  const top = parts[0] ?? "";
   const base = path.basename(p, path.extname(p));
   const parent = path.posix.basename(path.posix.dirname(p));
+  const pkgPrefix =
+    top && !top.startsWith(".") && parts.length > 1 && !top.includes(".")
+      ? `${top}-`
+      : "";
   // routes/_authed.tsx → auth-shell-ish
   if (/\/routes?\//.test(p) || /\/pages?\//.test(p)) {
-    return slugify(base.replace(/^_/, "").replace(/\./g, "-")) || "route";
+    return slugify(pkgPrefix + base.replace(/^_/, "").replace(/\./g, "-")).slice(0, 48) || "route";
   }
-  if (parent && parent !== "." && !["src", "lib", "app", "server"].includes(parent)) {
-    return slugify(`${parent}-${base}`).slice(0, 40);
+  if (parent && parent !== "." && !["src", "lib", "app"].includes(parent)) {
+    return slugify(`${pkgPrefix}${parent}-${base}`).slice(0, 48);
   }
-  return slugify(base).slice(0, 40) || "file";
+  return slugify(pkgPrefix + base).slice(0, 48) || "file";
 }
 
 function slugify(s: string): string {
@@ -153,13 +179,14 @@ export function extractExportsImports(
   }
 
   return {
-    exports: unique(exports).slice(0, 12),
-    imports: unique(imports).slice(0, 12),
+    exports: unique(exports).slice(0, EXPORTS_MAX),
+    imports: unique(imports).slice(0, IMPORTS_MAX),
   };
 }
 
 function shortModule(mod: string): string {
-  if (mod.startsWith(".")) return mod.split("/").slice(0, 3).join("/");
+  if (mod.startsWith(".")) return mod.split("/").slice(0, 4).join("/");
+  if (mod.startsWith("@")) return mod.split("/").slice(0, 2).join("/");
   return mod.split("/")[0] ?? mod;
 }
 

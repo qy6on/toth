@@ -7,7 +7,8 @@ Agents read `.agent/repo.toon` once instead of burning tokens on blind Grep. Tot
 ```bash
 npx toth init
 npx toth build
-npx toth query route
+npx toth query route --pkg app
+toth query "sqlite|orm" --pkg server --kind db --json
 npx toth update
 npx toth doctor
 ```
@@ -65,8 +66,27 @@ Ignore via `.gitignore` semantics plus `.atlasignore`. Skip binaries/lockfiles b
 - `toth init` — stub `.agent/` + `.atlasignore`
 - `toth build [--all] [--llm] [--llm-all] [--root <dir>]` — full scan
 - `toth update [--llm]` — patch from `meta.head..HEAD` + dirty worktree
-- `toth query <needle>` — filter atlas rows
-- `toth doctor` — git/atlas/staleness check
+- `toth query <needle> [options]` — filter atlas rows (see below)
+- `toth doctor` — git/atlas/staleness check (soft-stale: dirty OK if blobs match)
+
+### Query options (large repos)
+
+| Flag | Meaning |
+|---|---|
+| *(default)* / `--token` | Word / path-segment match (`orm` ≠ `form`) |
+| `--substr` | Legacy substring `includes()` |
+| `--regex` | Needle as `RegExp` |
+| `--kind` | `route\|component\|test\|config\|script\|doc\|schema\|style\|db\|migration\|other` |
+| `--pkg` | Top-level package directory |
+| `--path-prefix` | Path prefix filter |
+| `--limit` / `--offset` | Pagination (default limit 50; `0` = all) |
+| `--json` | Structured result with `totalFiles` |
+
+Needle: `|` = OR, spaces = AND. Always read the `# N file(s)` footer — the CLI pages results.
+
+### Doctor soft-stale
+
+On long-lived dirty branches, `doctor` no longer fails merely because paths are modified. After `toth update`, blobs are current → `stale: false` (reports `dirtyTotal`). Stale only when HEAD moved or an **indexable** dirty path is missing / blob-mismatched.
 
 Optional LLM summaries (`--llm`) need `OPENAI_API_KEY` (and optional `OPENAI_BASE_URL`, `OPENAI_MODEL`). Heuristics work without a model.
 

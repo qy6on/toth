@@ -57,3 +57,18 @@ node scripts/eval-tokens.mjs <repo>/.agent/repo.toon
 - `chars/4` ≠ provider billed tokens.
 - Grep-storm is synthetic; real agents vary.
 - Full-atlas load on huge monorepos is itself expensive — the skill tells agents to query first.
+
+## Mitigations shipped for monorepo dogfood
+
+Observed on BunnyApp (~3k files, hundreds of dirty paths):
+
+| Pain | Mitigation |
+|---|---|
+| `orm` ⊆ `form` substring false positives | Default `--token` word/segment match |
+| `sqlite\|x` returned 0 | `|` OR / space AND in needle parser |
+| CLI hid hits past 50 | Footer + `--offset`/`--limit`/`--json` with `totalFiles` |
+| Doctor always stale on dirty branch | Soft-stale: blob/membership check for indexable paths |
+| Weak kinds / roles | `db` + `migration` kinds; package-prefixed roles |
+| Truncated imports | Cap raised (24 imports / 16 exports); scoped packages keep `@scope/name` |
+| Ignore drift | Load `.gitignore` lines into atlas ignore (no `!` negation yet) |
+| Changes ring too small | Ring 200 → 500 |

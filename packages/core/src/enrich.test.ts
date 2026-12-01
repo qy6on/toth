@@ -18,6 +18,13 @@ describe("enrich", () => {
     assert.match(roleOf("app/src/routes/_authed.tsx"), /authed/);
   });
 
+  it("detects db and migration kinds", () => {
+    assert.equal(kindOf("server/src/db/sqlite/orm.ts"), "db");
+    assert.equal(kindOf("server/drizzle/0001_swift.sql"), "migration");
+    assert.equal(kindOf("server/src/db/sqlite/baseline.sql"), "migration");
+    assert.match(roleOf("server/src/db/sqlite/client.ts"), /^server-/);
+  });
+
   it("extracts ts exports/imports", () => {
     const src = `
 import { foo } from '@tanstack/react-router'
@@ -29,7 +36,7 @@ export { helper as help }
     const { exports, imports } = extractExportsImports(src, "ts");
     assert.ok(exports.includes("loader"));
     assert.ok(exports.includes("component"));
-    assert.ok(imports.includes("@tanstack"));
+    assert.ok(imports.includes("@tanstack/react-router"));
   });
 
   it("clamps summary style", () => {

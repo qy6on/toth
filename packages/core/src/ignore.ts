@@ -52,17 +52,23 @@ const BINARY_EXT = new Set([
   "db",
 ]);
 
+function readIgnoreFile(file: string, patterns: string[]): void {
+  if (!fs.existsSync(file)) return;
+  const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
+  for (const line of lines) {
+    const t = line.trim();
+    // Negation (!…) needs a real gitignore engine; skip rather than mis-apply.
+    if (!t || t.startsWith("#") || t.startsWith("!")) continue;
+    patterns.push(t);
+  }
+}
+
 export function loadIgnorePatterns(root: string, extra: string[] = []): string[] {
   const patterns = [...DEFAULT_IGNORE, ...extra];
+  // Pull common .gitignore entries so atlas defaults track the repo's own noise.
+  readIgnoreFile(path.join(root, ".gitignore"), patterns);
   for (const name of [".atlasignore", ".tothignore"]) {
-    const file = path.join(root, name);
-    if (!fs.existsSync(file)) continue;
-    const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
-    for (const line of lines) {
-      const t = line.trim();
-      if (!t || t.startsWith("#")) continue;
-      patterns.push(t);
-    }
+    readIgnoreFile(path.join(root, name), patterns);
   }
   return patterns;
 }
